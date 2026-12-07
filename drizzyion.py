@@ -12,6 +12,9 @@ Passive screenshots only - it never reads game memory or sends input to the game
 """
 
 import base64
+import datetime as dt
+import subprocess
+import sys
 import ctypes
 import io
 import json
@@ -29,6 +32,8 @@ from PIL import Image
 
 MODEL = "claude-opus-5-5"
 CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".drizzyion.json")
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+LIB_DIR = os.path.join(APP_DIR, "library")
 MAX_IMG_SIDE = 1600       # downscale screenshots to save tokens
 CHANGE_THRESHOLD = 6.0    # how different the screen must look before live mode calls Claude
 
@@ -65,8 +70,10 @@ Rules:
 - Tailor everything to their class and playstyle (PvE / PvP / both).
 - If a skill/stat/stigma reset (respec) or a gear-path change would clearly help, say so explicitly and why.
 - Keep advice consistent with their progression plan unless what you see shows the plan is wrong - then say so.
-- Aion 2 is a live game and patches change things. When web search is available and you're unsure about current
-  meta, stat priorities, content order or item values, search for it. Don't present outdated info as fact.
+- You are given a LIBRARY of Aion 2 knowledge below (general systems, the player's class, and findings).
+  Use it as your main reference. Findings override the guides. What you can read on screen overrides both.
+- If the screen contradicts the library (different skill name, cap, cost, etc.), trust the screen and point it out.
+- The library may lag behind patches. If web search is available and something seems outdated, check it.
 - If the screen isn't an Aion 2 screen or has nothing useful, say so in one line.
 """
 
@@ -78,7 +85,10 @@ Give me the overlay update as JSON:
 - tips: up to 3 very short tips (max ~12 words each) about what's on screen.
 - reset: if I should reset/respec something or change gear path because of what's on screen, say what in a few
   words; otherwise empty string.
-- step_done: true only if the screen clearly shows I've completed my CURRENT progression step."""
+- step_done: true only if the screen clearly shows I've completed my CURRENT progression step.
+- library_note: if the screen clearly shows a concrete game fact that is MISSING from or CONTRADICTS the library
+  (exact skill/stigma name, enchant cap, cost, unlock level, stat cap...), state it in one short factual line.
+  Otherwise empty string. Never put advice here."""
 
 LIVE_SCHEMA = {
     "type": "object",
@@ -88,14 +98,15 @@ LIVE_SCHEMA = {
         "tips": {"type": "array", "items": {"type": "string"}},
         "reset": {"type": "string"},
         "step_done": {"type": "boolean"},
+        "library_note": {"type": "string"},
     },
-    "required": ["show", "do_now", "tips", "reset", "step_done"],
+    "required": ["show", "do_now", "tips", "reset", "step_done", "library_note"],
     "additionalProperties": False,
 }
 
 PLAN_INSTRUCTION = """Build me a progression plan for my character from where I am now (use the screenshot if it
 shows my character/gear/level, plus my notes) to a strong endgame build for my class and focus.
-Look up the current Aion 2 meta/content order if you can.
+Base it on the library (content gates, stat priorities, stigmas, spending rules).
 
 Write a short intro (2-3 lines: target build + why), then the plan as a numbered list of 8-15 concrete steps,
 in order, each ONE line starting with "1.", "2.", etc. Each step should be a clear goal I can check off
@@ -118,6 +129,35 @@ def save_config(cfg):
             json.dump(cfg, f, indent=2)
     except OSError:
         pass
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def library_text(cls):
+    """General + class + findings, as one block (stable per class so it caches well)."""
+    meta = _read(os.path.join(LIB_DIR, "meta.json")).strip()
+    parts = [f"=== LIBRARY meta: {meta} ===",
+             _read(os.path.join(LIB_DIR, "general.md")),
+             _read(os.path.join(LIB_DIR, "classes", f"{cls.lower()}.md")) or f"(no class file for {cls})",
+             _read(os.path.join(LIB_DIR, "findings.md"))]
+    return "\n\n".join(p for p in parts if p)
+
+
+def add_finding(note, source):
+    note = " ".join(note.split())
+    path = os.path.join(LIB_DIR, "findings.md")
+    existing = _read(path)
+    if not note or note.lower() in existing.lower():
+        return False
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"- [{dt.date.today().isoformat()}] [{source}] {note}\n")
+    return True
 
 
 def grab_image(monitor_index):
@@ -306,8 +346,8 @@ class App:
         self.mode_var = tk.StringVar(value=self.cfg.get("mode", list(MODES)[0]))
         ttk.Combobox(scan, textvariable=self.mode_var, values=list(MODES), width=42,
                      state="readonly").grid(row=0, column=1, columnspan=4, sticky="w")
-        self.web_var = tk.BooleanVar(value=self.cfg.get("web", True))
-        ttk.Checkbutton(scan, text="Look up current meta online for scans/plans (slower)",
+        self.web_var = tk.BooleanVar(value=self.cfg.get("web", False))
+        ttk.Checkbutton(scan, text="Also search the web (slower, costs more; library is used either way)",
                         variable=self.web_var).grid(row=1, column=1, columnspan=4, sticky="w")
         ttk.Label(scan, text="Live check every").grid(row=2, column=0, sticky="w")
         self.interval_var = tk.StringVar(value=str(self.cfg.get("interval", 8)))
@@ -326,6 +366,7 @@ class App:
         self.live_btn.pack(side="left", padx=4)
         ttk.Button(btns, text="Lock overlay [F10]", command=lambda: self.overlay.toggle_lock()).pack(side="left")
         ttk.Button(btns, text="Clear", command=self.clear).pack(side="left", padx=4)
+        ttk.Button(btns, text="Update library", command=self.update_library).pack(side="left")
         self.status = ttk.Label(btns, text="Ready")
         self.status.pack(side="right")
 
@@ -340,6 +381,7 @@ class App:
         entry.pack(side="left", fill="x", expand=True)
         entry.bind("<Return>", lambda e: self.follow_up())
         ttk.Button(ask, text="Ask", command=self.follow_up).pack(side="left", padx=(4, 0))
+        ttk.Button(ask, text="Save as finding", command=self.save_finding).pack(side="left", padx=(4, 0))
 
         self.overlay = Overlay(root, self.cfg)
         self.overlay.show(self.overlay_var.get())
@@ -412,6 +454,12 @@ class App:
             plan = "\n".join(f"{n + 1}. {s}" for n, s in enumerate(self.plan_steps))
             ctx += f"\n\nMy progression plan:\n{plan}\nCURRENT {self.current_step_text()}"
         return ctx
+
+    def system_blocks(self):
+        return [
+            {"type": "text", "text": SYSTEM_PROMPT},
+            {"type": "text", "text": library_text(self.class_var.get()), "cache_control": {"type": "ephemeral"}},
+        ]
 
     def clear(self):
         self.messages = []
@@ -502,10 +550,30 @@ class App:
         self.write(f"You: {q}\n", "you")
         self.start_main_request()
 
+    def save_finding(self):
+        note = self.ask_var.get().strip()
+        if not note:
+            self.write("Type something you confirmed in game into the box, then click 'Save as finding'.\n\n")
+            return
+        self.ask_var.set("")
+        self.write(f"[Finding saved] {note}\n\n" if add_finding(note, "you") else "Already in findings.\n\n")
+
+    def update_library(self):
+        """Open the updater agent in its own console so you can watch and review it."""
+        script = os.path.join(APP_DIR, "update_library.py")
+        cmd = (f'"{sys.executable}" "{script}" & "{sys.executable}" "{script}" --diff & echo. & '
+               f'echo Review above. Run:  python update_library.py --apply   (or --discard) & cmd /k')
+        try:
+            subprocess.Popen(["cmd", "/c", cmd], cwd=APP_DIR, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            self.write("Library updater started in a new window (takes a few minutes, ~$2-4 for everything).\n\n")
+        except Exception as e:  # noqa: BLE001
+            self.write(f"Couldn't start updater: {e}\n\n")
+
     def start_main_request(self, is_plan=False):
         self.busy = True
         self.scan_btn.state(["disabled"])
         self.status.config(text="Thinking...")
+        self.main_system = self.system_blocks()
         threading.Thread(target=self.main_worker, args=(self.web_var.get(), is_plan), daemon=True).start()
 
     def main_worker(self, use_web, is_plan):
@@ -515,7 +583,7 @@ class App:
             tools = [{"type": "web_search_20260209", "name": "web_search", "max_uses": 4}] if use_web else []
             for _ in range(5):  # loops only on pause_turn (long web-search turns)
                 kwargs = dict(
-                    model=MODEL, max_tokens=16000, system=SYSTEM_PROMPT,
+                    model=MODEL, max_tokens=16000, system=self.main_system,
                     thinking={"type": "adaptive"},
                     output_config={"effort": "high" if is_plan else "medium"},
                     betas=["server-side-fallback-2026-07-01"], fallbacks="default",
@@ -578,15 +646,16 @@ class App:
                     self.overlay.set_status("live: reading screen...")
                     content = [image_block(encode_image(img)),
                                {"type": "text", "text": f"{self.player_context()}\n\n{LIVE_INSTRUCTION}"}]
-                    threading.Thread(target=self.live_worker, args=(content,), daemon=True).start()
+                    threading.Thread(target=self.live_worker, args=(content, self.system_blocks()),
+                                     daemon=True).start()
             except Exception as e:  # noqa: BLE001
                 self.overlay.set_status(f"capture error: {e}")
         self.root.after(interval * 1000, self.live_tick)
 
-    def live_worker(self, content):
+    def live_worker(self, content, system):
         try:
             resp = self.get_client().beta.messages.create(
-                model=MODEL, max_tokens=4000, system=SYSTEM_PROMPT,
+                model=MODEL, max_tokens=4000, system=system,
                 thinking={"type": "adaptive"},
                 output_config={"effort": "low", "format": {"type": "json_schema", "schema": LIVE_SCHEMA}},
                 betas=["server-side-fallback-2026-07-01"], fallbacks="default",
@@ -609,6 +678,9 @@ class App:
             self.overlay.set_status(time.strftime("live: nothing new  %H:%M:%S"))
             return
         self.overlay.set_tips(data.get("do_now", ""), data.get("tips", [])[:3], data.get("reset", ""))
+        note = (data.get("library_note") or "").strip()
+        if note and add_finding(note, "advisor"):
+            self.write(f"[New finding saved] {note}\n\n")
         if data.get("step_done") and self.plan_steps and self.plan_idx < len(self.plan_steps) - 1:
             self.overlay.set_step(self.current_step_text() + "   (looks done? click 'Step done')")
 
