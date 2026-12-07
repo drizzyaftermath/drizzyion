@@ -1,0 +1,132 @@
+{
+  "_note": "Machine-readable rules for the FREE (offline) advisor. Keep in sync with general.md and classes/*.md. Weights: higher = more important for that class.",
+  "stat_aliases": {
+    "Attack": ["attack", "atk", "max attack", "physical attack", "magic attack"],
+    "Critical Hit": ["critical hit", "crit hit", "critical strike", "crit strike", "crit spell", "critical"],
+    "Critical Damage Boost": ["critical damage boost", "critical damage", "crit damage", "crit dmg"],
+    "Accuracy": ["accuracy", "magic accuracy"],
+    "HP": ["hp", "max hp", "health"],
+    "MP": ["mp", "max mp", "mana"],
+    "Defense": ["defense", "physical defense", "phys def", "magic defense"],
+    "Block": ["block"],
+    "Evasion": ["evasion"],
+    "Critical Hit Resist": ["critical hit resist", "crit resist"],
+    "PvE Damage Boost": ["pve damage boost", "pve damage"],
+    "PvE Damage Tolerance": ["pve damage tolerance"],
+    "Damage Tolerance": ["damage tolerance"],
+    "Damage Boost": ["damage boost"],
+    "Combat Speed": ["combat speed", "attack speed", "casting speed", "cast speed"],
+    "Back Attack Damage Boost": ["back attack damage boost", "back attack"],
+    "Healing Boost": ["healing boost", "heal boost"],
+    "Status Effect Resist": ["status effect resist", "cc resist"],
+    "Status Effect Chance": ["status effect chance"],
+    "PvP Attack": ["pvp attack", "pvp damage boost"],
+    "PvP Defense": ["pvp defense", "pvp damage tolerance"],
+    "Move Speed": ["move speed", "movement speed"]
+  },
+  "stat_caps": {"Critical Hit": 50, "Evasion": 30},
+  "classes": {
+    "Gladiator": {
+      "weapon": ["greatsword", "polearm"],
+      "pve": {"Attack": 5, "Critical Hit": 4, "Accuracy": 3, "HP": 2, "Block": 1, "PvE Damage Boost": 3, "Combat Speed": 2},
+      "pvp": {"PvP Attack": 5, "Critical Hit": 4, "Critical Damage Boost": 3, "Status Effect Resist": 3, "HP": 2}
+    },
+    "Templar": {
+      "weapon": ["longsword", "sword", "shield"],
+      "pve": {"Block": 5, "Defense": 4, "HP": 3, "Critical Hit Resist": 2, "Attack": 1, "Damage Tolerance": 3, "Accuracy": 2},
+      "pvp": {"PvP Defense": 5, "HP": 4, "Defense": 3, "Status Effect Resist": 3, "Block": 2}
+    },
+    "Assassin": {
+      "weapon": ["dagger"],
+      "pve": {"Attack": 5, "Critical Hit": 4, "Back Attack Damage Boost": 3, "Accuracy": 2, "Evasion": 1, "Critical Damage Boost": 3, "PvE Damage Boost": 3},
+      "pvp": {"PvP Attack": 5, "Critical Hit": 4, "Critical Damage Boost": 3, "Status Effect Resist": 2, "HP": 2}
+    },
+    "Ranger": {
+      "weapon": ["bow"],
+      "pve": {"Attack": 5, "Critical Hit": 4, "Accuracy": 3, "Evasion": 1, "HP": 1, "Critical Damage Boost": 3, "PvE Damage Boost": 3, "Combat Speed": 2},
+      "pvp": {"PvP Attack": 5, "Move Speed": 4, "Critical Hit": 3, "Combat Speed": 2, "Defense": 1}
+    },
+    "Sorcerer": {
+      "weapon": ["spellbook", "grimoire"],
+      "pve": {"Attack": 5, "Critical Hit": 4, "MP": 3, "Accuracy": 2, "HP": 1, "PvE Damage Boost": 3, "Combat Speed": 2},
+      "pvp": {"PvP Attack": 5, "Critical Hit": 4, "Defense": 2, "Status Effect Resist": 3, "HP": 2}
+    },
+    "Spiritmaster": {
+      "weapon": ["orb", "jade"],
+      "pve": {"Attack": 5, "Critical Hit": 4, "Accuracy": 3, "HP": 2, "MP": 1, "PvE Damage Boost": 3},
+      "pvp": {"Status Effect Chance": 4, "PvP Attack": 4, "Status Effect Resist": 3, "HP": 3, "Attack": 2}
+    },
+    "Cleric": {
+      "weapon": ["mace"],
+      "pve": {"HP": 5, "Defense": 4, "MP": 3, "Critical Hit Resist": 2, "Attack": 1, "Healing Boost": 5},
+      "pvp": {"PvP Defense": 5, "HP": 4, "Healing Boost": 3, "Status Effect Resist": 3, "MP": 2}
+    },
+    "Chanter": {
+      "weapon": ["staff"],
+      "pve": {"HP": 5, "Attack": 4, "Defense": 3, "Critical Hit": 2, "Accuracy": 1, "PvE Damage Boost": 2},
+      "pvp": {"HP": 5, "PvP Attack": 3, "PvP Defense": 3, "Status Effect Resist": 3, "Attack": 2}
+    }
+  },
+  "screens": {
+    "enchant": ["enchant", "enhance", "enhancement", "amplif", "transfer stone", "succession"],
+    "daevanion": ["daevanion", "nezekan", "zikel", "vaizel", "triniel", "ariel", "azphel"],
+    "stigma": ["stigma"],
+    "skills": ["skill point", "specialty", "specialization", "skill level", "reset skill"],
+    "shop": ["abyss point", "shugo", "nightmare shop", "purchase", "buy", "exchange", "remaining purchases"],
+    "stats": ["might", "dexterity", "constitution", "willpower", "precision", "intelligence"],
+    "dismantle": ["dismantle", "extract", "extraction", "transmogrif"]
+  },
+  "shop_rules": [
+    {"match": ["daevanion crystal", "daevanion"], "verdict": "BUY", "why": "Daevanion crystals are a top Abyss/Shugo buy"},
+    {"match": ["stigma shard", "stigma"], "verdict": "BUY", "why": "Stigma shards level your stigmas (1 shard = 1 point)"},
+    {"match": ["skill point", "skill stone", "skill book"], "verdict": "BUY", "why": "Skill points/stones are top priority in Shugo and Nightmare shops"},
+    {"match": ["enchant stone", "enhancement stone", "enhance stone"], "verdict": "BUY", "why": "Good after crystals and shards"},
+    {"match": ["wings", "wing"], "verdict": "OK", "why": "Buy after skill points and crystals"},
+    {"match": ["decoration", "statue", "furniture"], "verdict": "SKIP", "why": "No power value"},
+    {"match": ["appearance", "costume", "skin"], "verdict": "SKIP", "why": "Cosmetic: only with spare currency"},
+    {"match": ["pvp set", "abyss set", "honor"], "verdict": "SKIP (early)", "why": "Don't spend Abyss Points on early PvP gear"}
+  ],
+  "enchant": {"stop_at": 10, "max_gold_soft": 12, "endgame_slots": ["weapon", "bracelet", "belt", "amulet"]},
+  "content_gates": [
+    {"il": 700, "what": "Early Conquest (Krao Cave, Draupnir)"},
+    {"il": 1000, "what": "Solo Ascension Trial (Forgotten Repository) at Lv 45"},
+    {"il": 1400, "what": "Next Conquest tier"},
+    {"il": 1500, "what": "Ascension Trial normal"},
+    {"il": 1600, "what": "Transcendence + start Arcana (better rewards at ~1,800)"},
+    {"il": 2100, "what": "Fire Temple, Ferocious Horn Den"},
+    {"il": 2200, "what": "Higher Transcendence stages"},
+    {"il": 2600, "what": "Krao Cave / Draupnir Hard"},
+    {"il": 2800, "what": "Ludra (normal); hard at 3,000"}
+  ],
+  "level_unlocks": [
+    {"lv": 12, "what": "Daevanion board 1 (Nezekan)"},
+    {"lv": 16, "what": "Last active skill unlocks"},
+    {"lv": 20, "what": "Daevanion board 2 (Zikel)"},
+    {"lv": 22, "what": "Stigma slot 1 + Odyle energy starts"},
+    {"lv": 25, "what": "Last passive + Ancestry skills"},
+    {"lv": 27, "what": "Stigma slot 2"},
+    {"lv": 30, "what": "Daevanion board 3 (Vaizel)"},
+    {"lv": 32, "what": "Stigma slot 3"},
+    {"lv": 37, "what": "Stigma slot 4"},
+    {"lv": 40, "what": "Daevanion board 4 (Triniel)"},
+    {"lv": 45, "what": "Cap: Ariel/Azphel boards, endgame systems"}
+  ],
+  "plan_template": [
+    "Follow the main story to Lv 45; do side quests for armor/accessories; put skill points into: {core_skills}",
+    "Lv 22-37: slot stigmas as slots open: {stigmas_pve}",
+    "Daevanion as boards open: {daevanion}",
+    "Hit 45: swap to regional quest rewards, enchant weapon + bracelets to +10 (stop there)",
+    "IL 1,000: solo Ascension Trial each week (3 tries, right before Wed reset)",
+    "IL 1,400-1,500: next Conquest tier + Ascension Trial normal; Abyss Points -> crystals, then stigma shards",
+    "IL 1,600-1,800: Transcendence; start Arcana",
+    "IL 2,100+: Fire Temple / Ferocious Horn Den; chase {gear}",
+    "IL 2,600-2,800: Hard Conquest, then Ludra for best-in-slot: {bis}"
+  ],
+  "routine": [
+    "Use all 7 Daily Dungeon entries before Wed 07:00 UTC",
+    "Spend Odyle energy before it caps (840)",
+    "Spend Nightmare charges before 14",
+    "Ascension Trial x3 right before weekly reset",
+    "Attend Shugo Festival (gold gear, mats, shards)"
+  ]
+}

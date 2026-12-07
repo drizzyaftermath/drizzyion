@@ -82,12 +82,13 @@ def write(path, text):
 
 
 def targets(topic):
-    files = {"general": "general.md", "sources": "sources.md"}
+    files = {"general": "general.md", "rules": "rules.json", "sources": "sources.md"}
     for fn in sorted(os.listdir(os.path.join(LIB, "classes"))):
         if fn.endswith(".md"):
             files[fn[:-3]] = f"classes/{fn}"
     if topic in (None, "all"):
-        return [v for k, v in files.items() if k != "sources"] + ["sources.md"]  # sources last
+        # markdown first, then rules.json (synced from them), then sources
+        return [v for k, v in files.items() if k not in ("sources", "rules")] + ["rules.json", "sources.md"]
     if topic not in files:
         sys.exit(f"Unknown topic '{topic}'. Choose from: all, {', '.join(files)}")
     return [files[topic]]
@@ -96,6 +97,14 @@ def targets(topic):
 def research(client, rel, meta, changes_so_far):
     content = read(os.path.join(LIB, rel))
     extra = ""
+    if rel == "rules.json":
+        md = [read(os.path.join(LIB, "general.md"))]
+        for fn in sorted(os.listdir(os.path.join(LIB, "classes"))):
+            md.append(read(os.path.join(LIB, "classes", fn)))
+        extra = ("This is the machine-readable rules file for the FREE offline advisor. Keep it VALID JSON with the "
+                 "exact same structure and keys. Sync stat weights (5 = top priority), weapons, content gates, level "
+                 "unlocks, shop rules, enchant numbers and plan template with the library files below (as already "
+                 "updated in this run). Don't research; just sync.\n\n" + "\n\n".join(md))
     if rel == "sources.md":
         extra = ("This is the sources list: add every new source URL used in this run (listed below) with its date, "
                  "update the 'Not yet read' section, and the collected date.\n\nChanges made this run:\n"
@@ -111,8 +120,8 @@ def research(client, rel, meta, changes_so_far):
         {"type": "web_search_20260209", "name": "web_search", "max_uses": 8},
         {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 8},
     ]
-    if rel == "sources.md":
-        tools = []  # just bookkeeping
+    if rel in ("sources.md", "rules.json"):
+        tools = []  # bookkeeping / sync only
     final = None
     for _ in range(8):  # continue on pause_turn
         kwargs = dict(model=MODEL, max_tokens=32000, system=SYSTEM, thinking={"type": "adaptive"},
@@ -135,6 +144,8 @@ def research(client, rel, meta, changes_so_far):
     m_file = re.search(r"<file>\s*(.*?)\s*</file>", text, re.S)
     if not m_file:
         raise RuntimeError("no <file> block in reply")
+    if rel.endswith(".json"):
+        json.loads(m_file.group(1))  # refuse broken JSON
     m_changes = re.search(r"<changes>\s*(.*?)\s*</changes>", text, re.S)
     m_patch = re.search(r"<patch>\s*(.*?)\s*</patch>", text, re.S)
     return (m_file.group(1).strip() + "\n", m_changes.group(1).strip() if m_changes else "",
@@ -176,7 +187,7 @@ def proposed_files():
     out = []
     for dirpath, _, files in os.walk(PROPOSED):
         for fn in files:
-            if fn.endswith(".md") and fn != "_changes.md":
+            if fn.endswith((".md", ".json")) and fn != "_changes.md":
                 out.append(os.path.relpath(os.path.join(dirpath, fn), PROPOSED).replace("\\", "/"))
     return sorted(out)
 
@@ -200,6 +211,12 @@ def cmd_apply():
         return
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     changes = read(os.path.join(PROPOSED, "_changes.md"))
+    for rel in files:
+        if rel.endswith(".json"):
+            try:
+                json.loads(read(os.path.join(PROPOSED, rel)))
+            except ValueError as e:
+                sys.exit(f"Refusing to apply: proposed/{rel} is not valid JSON ({e}). Nothing was changed.")
     for rel in files:
         cur = os.path.join(LIB, rel)
         if os.path.exists(cur):

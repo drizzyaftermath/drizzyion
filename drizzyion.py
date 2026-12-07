@@ -26,7 +26,6 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
-import anthropic
 import mss
 from PIL import Image
 
@@ -436,6 +435,8 @@ class App:
 
     def get_client(self):
         if self.client is None:
+            import anthropic  # loaded on first use (slow import)
+
             self.client = anthropic.Anthropic()
         return self.client
 
@@ -703,6 +704,8 @@ class App:
 
 
 def describe_error(e):
+    import anthropic
+
     if isinstance(e, anthropic.AuthenticationError) or "authentication method" in str(e):
         return "No valid API credentials. Set ANTHROPIC_API_KEY (see README) and restart."
     if isinstance(e, anthropic.RateLimitError):
